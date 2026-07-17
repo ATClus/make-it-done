@@ -43,8 +43,10 @@ Campos e FKs em [`doc/entities/`](./entities/).
 Users
  ├── Categories
  ├── Tasks ──→ Task Status
- └── Task Shares ← Tasks (user compartilhado)
+ │     └──→ Categories (SET NULL)
+ └── Task Shares ← Tasks (permission: view | edit)
 ```
+
 
 | Método | Rota | Auth | RF |
 |--------|------|------|----|
@@ -55,7 +57,8 @@ Users
 | CRUD | `/api/tasks/{id}/shares/` | JWT | RF-04 |
 | GET | `/api/inspire/` | JWT | RF-07 |
 
-`GET /api/tasks/`: `?status=&search=&page=` (+ `category=` quando houver vínculo tarefa↔categoria)
+`GET /api/tasks/`: `?status=&category=&search=&page=`
+
 
 ---
 
@@ -72,5 +75,3 @@ Users
 | 6 | Selenium, CI completo, README | pronto para avaliação |
 
 **Pronto quando:** RFs demonstráveis, `compose up` ok, pytest e E2E passam, README basta para subir o projeto.
-
-**Fora do MVP:** OAuth, WebSocket, soft delete, mobile, i18n.
