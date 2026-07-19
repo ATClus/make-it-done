@@ -11,6 +11,7 @@ import {
   type TaskStatus,
 } from '../api/tasks'
 import { TaskSharesPanel } from './TaskSharesPanel'
+import { InspireWidget } from './InspireWidget'
 
 type FormState = {
   title: string
@@ -259,6 +260,8 @@ export function TasksPage({
           {error}
         </p>
       )}
+
+      <InspireWidget />
 
       {sharingTask && (
         <TaskSharesPanel
