@@ -6,7 +6,7 @@ Web app de gerenciamento de tarefas: React + Tailwind (frontend), Django/DRF + J
 
 ## Requisitos funcionais
 
-- [ ] **RF-01 Auth** — registro/login com JWT (access + refresh)
+- [x] **RF-01 Auth** — registro/login com JWT (access + refresh)
 - [ ] **RF-02 Tarefas** — CRUD persistente (título, descrição, status, categoria)
 - [ ] **RF-03 Categorias** — CRUD por usuário; vincular a tarefas (SET NULL ao excluir)
 - [ ] **RF-04 Compartilhamento** — share por e-mail com permissão `view` ou `edit`
@@ -30,7 +30,7 @@ Web app de gerenciamento de tarefas: React + Tailwind (frontend), Django/DRF + J
 - [ ] Testes com pytest
 
 ### Infra
-- [ ] PostgreSQL + Docker Compose (`web`, `api`, `db`)
+- [x] PostgreSQL + Docker Compose (`web`, `api`, `db`)
 - [ ] GitHub Actions (lint, pytest, build)
 
 ---
