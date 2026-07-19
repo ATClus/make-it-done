@@ -10,6 +10,7 @@ import {
   type Task,
   type TaskStatus,
 } from '../api/tasks'
+import { TaskSharesPanel } from './TaskSharesPanel'
 
 type FormState = {
   title: string
@@ -65,6 +66,7 @@ export function TasksPage({
   const [categories, setCategories] = useState<Category[]>([])
   const [form, setForm] = useState<FormState>(emptyForm)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [sharingTask, setSharingTask] = useState<Task | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -200,6 +202,25 @@ export function TasksPage({
         <p className="error" role="alert">
           {error}
         </p>
+      )}
+
+      {sharingTask && (
+        <TaskSharesPanel
+          task={sharingTask}
+          onClose={() => setSharingTask(null)}
+          onChanged={(isShared) => {
+            setTasks((current) =>
+              current.map((item) =>
+                item.id === sharingTask.id
+                  ? { ...item, is_shared: isShared }
+                  : item,
+              ),
+            )
+            setSharingTask((current) =>
+              current ? { ...current, is_shared: isShared } : current,
+            )
+          }}
+        />
       )}
 
       <section className="panel-form" aria-labelledby="task-form-title">
@@ -348,6 +369,13 @@ export function TasksPage({
                         onClick={() => startEdit(task)}
                       >
                         Editar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-link"
+                        onClick={() => setSharingTask(task)}
+                      >
+                        Compartilhar
                       </button>
                       <button
                         type="button"
