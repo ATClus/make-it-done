@@ -271,22 +271,27 @@ p {
 
 .task-list th:nth-child(1),
 .task-list td:nth-child(1) {
-  width: 38%;
+  width: 30%;
 }
 
 .task-list th:nth-child(2),
 .task-list td:nth-child(2) {
-  width: 26%;
+  width: 22%;
 }
 
 .task-list th:nth-child(3),
 .task-list td:nth-child(3) {
-  width: 20%;
+  width: 18%;
 }
 
 .task-list th:nth-child(4),
 .task-list td:nth-child(4) {
   width: 16%;
+}
+
+.task-list th:nth-child(5),
+.task-list td:nth-child(5) {
+  width: 14%;
 }
 
 .task-list th {

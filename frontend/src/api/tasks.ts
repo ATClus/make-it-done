@@ -24,6 +24,7 @@ export type TaskPayload = {
   title: string
   description?: string
   status: string
+  category?: string | null
   due_date?: string | null
 }
 

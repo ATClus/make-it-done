@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { AuthUser } from '../api/auth'
+import { listCategories, type Category } from '../api/categories'
 import {
   createTask,
   deleteTask,
@@ -14,6 +15,7 @@ type FormState = {
   title: string
   description: string
   status: string
+  category: string
   due_date: string
 }
 
@@ -21,6 +23,7 @@ const emptyForm: FormState = {
   title: '',
   description: '',
   status: '',
+  category: '',
   due_date: '',
 }
 
@@ -51,12 +54,15 @@ function fromDatetimeLocalValue(local: string): string {
 export function TasksPage({
   user,
   onLogout,
+  onOpenCategories,
 }: {
   user: AuthUser
   onLogout: () => void
+  onOpenCategories: () => void
 }) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [statuses, setStatuses] = useState<TaskStatus[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
   const [form, setForm] = useState<FormState>(emptyForm)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -70,14 +76,16 @@ export function TasksPage({
       setLoading(true)
       setError('')
       try {
-        const [statusList, taskList] = await Promise.all([
+        const [statusList, taskList, categoryList] = await Promise.all([
           listTaskStatuses(),
           listTasks(),
+          listCategories(),
         ])
         if (!active) return
 
         setStatuses(statusList)
         setTasks(taskList)
+        setCategories(categoryList)
 
         const pending = statusList.find((item) => item.name === 'pending')
         setForm((current) => ({
@@ -114,6 +122,7 @@ export function TasksPage({
       title: task.title,
       description: task.description || '',
       status: task.status,
+      category: task.category || '',
       due_date: task.due_date ? toDatetimeLocalValue(task.due_date) : '',
     })
     setError('')
@@ -128,6 +137,7 @@ export function TasksPage({
       title: form.title.trim(),
       description: form.description.trim() || undefined,
       status: form.status,
+      category: form.category || null,
       due_date: form.due_date ? fromDatetimeLocalValue(form.due_date) : null,
     }
 
@@ -170,13 +180,20 @@ export function TasksPage({
       <header className="topbar">
         <div className="brand">
           <h1>Make It Done</h1>
-          <p>
-            Olá, {user.fullname}. Suas tarefas.
-          </p>
+          <p>Olá, {user.fullname}. Suas tarefas.</p>
         </div>
-        <button type="button" className="btn-secondary" onClick={onLogout}>
-          Sair
-        </button>
+        <div className="form-actions">
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={onOpenCategories}
+          >
+            Categorias
+          </button>
+          <button type="button" className="btn-secondary" onClick={onLogout}>
+            Sair
+          </button>
+        </div>
       </header>
 
       {error && (
@@ -235,17 +252,34 @@ export function TasksPage({
               </select>
             </label>
 
-            <label htmlFor="due_date">
-              Prazo
-              <input
-                id="due_date"
-                name="due_date"
-                type="datetime-local"
-                value={form.due_date}
-                onChange={(e) => setForm({ ...form, due_date: e.target.value })}
-              />
+            <label htmlFor="category">
+              Categoria
+              <select
+                id="category"
+                name="category"
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+              >
+                <option value="">Sem categoria</option>
+                {categories.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
+
+          <label htmlFor="due_date">
+            Prazo
+            <input
+              id="due_date"
+              name="due_date"
+              type="datetime-local"
+              value={form.due_date}
+              onChange={(e) => setForm({ ...form, due_date: e.target.value })}
+            />
+          </label>
 
           <div className="form-actions">
             <button type="submit" className="btn-primary" disabled={saving}>
@@ -277,6 +311,7 @@ export function TasksPage({
               <tr>
                 <th scope="col">Título</th>
                 <th scope="col">Status</th>
+                <th scope="col">Categoria</th>
                 <th scope="col">Prazo</th>
                 <th scope="col">Ações</th>
               </tr>
@@ -296,6 +331,7 @@ export function TasksPage({
                       {statusLabel(statuses, task.status, task.status_name)}
                     </span>
                   </td>
+                  <td>{task.category_name || '—'}</td>
                   <td>
                     {task.due_date
                       ? new Date(task.due_date).toLocaleString('pt-BR', {
