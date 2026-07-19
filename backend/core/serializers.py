@@ -3,7 +3,7 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from core.models import Task, TaskStatus
+from core.models import Category, Task, TaskStatus
 
 User = get_user_model()
 
@@ -48,6 +48,23 @@ class TaskStatusSerializer(serializers.ModelSerializer):
         model = TaskStatus
         fields = ("id", "name", "description")
         read_only_fields = fields
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = (
+            "id",
+            "name",
+            "description",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = ("id", "created_at", "updated_at")
+
+    def create(self, validated_data):
+        validated_data["user"] = self.context["request"].user
+        return super().create(validated_data)
 
 
 class TaskSerializer(serializers.ModelSerializer):

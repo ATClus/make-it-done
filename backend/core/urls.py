@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from core.views import (
+    CategoryViewSet,
     LoginView,
     RefreshView,
     RegisterView,
@@ -10,6 +11,7 @@ from core.views import (
 )
 
 router = DefaultRouter()
+router.register("categories", CategoryViewSet, basename="category")
 router.register("tasks", TaskViewSet, basename="task")
 router.register("task-statuses", TaskStatusViewSet, basename="task-status")
 

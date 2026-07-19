@@ -5,9 +5,10 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from core.models import Task, TaskStatus
+from core.models import Category, Task, TaskStatus
 from core.permissions import IsTaskOwner
 from core.serializers import (
+    CategorySerializer,
     LoginSerializer,
     RegisterSerializer,
     TaskSerializer,
@@ -49,6 +50,24 @@ class TaskStatusViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = TaskStatusSerializer
     permission_classes = [IsAuthenticated]
     queryset = TaskStatus.objects.filter(is_active=True).order_by("name")
+
+
+class CategoryViewSet(viewsets.ModelViewSet):
+    """Categorias de categorias"""
+    serializer_class = CategorySerializer
+    permission_classes = [IsAuthenticated, IsTaskOwner]
+    http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return Category.objects.filter(
+            user=self.request.user,
+            is_active=True,
+        ).order_by("name")
+
+    def perform_destroy(self, instance):
+        Task.objects.filter(category=instance).update(category=None)
+        instance.is_active = False
+        instance.save(update_fields=["is_active", "updated_at"])
 
 
 class TaskViewSet(viewsets.ModelViewSet):

@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from core.models import Task, TaskStatus
+from core.models import Category, Task, TaskStatus
 
 User = get_user_model()
 
@@ -56,6 +56,15 @@ def done_status(db):
         defaults={"description": "Tarefa concluída", "is_active": True},
     )
     return status
+
+
+@pytest.fixture
+def category(user):
+    return Category.objects.create(
+        user=user,
+        name="Trabalho",
+        description="Tarefas do trabalho",
+    )
 
 
 @pytest.fixture
