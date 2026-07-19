@@ -67,9 +67,33 @@ export function TasksPage({
   const [form, setForm] = useState<FormState>(emptyForm)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [sharingTask, setSharingTask] = useState<Task | null>(null)
+  const [filterStatus, setFilterStatus] = useState('')
+  const [filterCategory, setFilterCategory] = useState('')
+  const [filterSearch, setFilterSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
+
+  const pageSize = 10
+  const filteredTasks = tasks.filter((task) => {
+    if (filterStatus && task.status !== filterStatus) return false
+    if (filterCategory && task.category !== filterCategory) return false
+    if (filterSearch.trim()) {
+      const q = filterSearch.trim().toLowerCase()
+      const inTitle = task.title.toLowerCase().includes(q)
+      const inDescription = (task.description || '').toLowerCase().includes(q)
+      if (!inTitle && !inDescription) return false
+    }
+    return true
+  })
+  const totalPages = Math.max(1, Math.ceil(filteredTasks.length / pageSize))
+  const currentPage = Math.min(page, totalPages)
+  const pageTasks = filteredTasks.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  )
 
   useEffect(() => {
     let active = true
@@ -174,6 +198,38 @@ export function TasksPage({
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao excluir.')
+    }
+  }
+
+  async function handleToggle(task: Task) {
+    const pending = statuses.find((item) => item.name === 'pending')
+    const done = statuses.find((item) => item.name === 'done')
+    if (!pending || !done) return
+
+    const next = task.status_name === 'done' ? pending : done
+    const previous = task
+    setTogglingId(task.id)
+    setError('')
+    setTasks((current) =>
+      current.map((item) =>
+        item.id === task.id
+          ? { ...item, status: next.id, status_name: next.name }
+          : item,
+      ),
+    )
+
+    try {
+      const updated = await updateTask(task.id, { status: next.id })
+      setTasks((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      )
+    } catch (err) {
+      setTasks((current) =>
+        current.map((item) => (item.id === previous.id ? previous : item)),
+      )
+      setError(err instanceof Error ? err.message : 'Erro ao alternar status.')
+    } finally {
+      setTogglingId(null)
     }
   }
 
@@ -322,74 +378,157 @@ export function TasksPage({
       <section className="task-list" aria-labelledby="task-list-title">
         <h2 id="task-list-title">Lista</h2>
 
+        <div className="filters">
+          <label htmlFor="filter-search">
+            Busca
+            <input
+              id="filter-search"
+              type="search"
+              value={filterSearch}
+              onChange={(e) => {
+                setFilterSearch(e.target.value)
+                setPage(1)
+              }}
+              placeholder="Título ou descrição"
+            />
+          </label>
+          <label htmlFor="filter-status">
+            Status
+            <select
+              id="filter-status"
+              value={filterStatus}
+              onChange={(e) => {
+                setFilterStatus(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">Todos</option>
+              {statuses.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.description || item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label htmlFor="filter-category">
+            Categoria
+            <select
+              id="filter-category"
+              value={filterCategory}
+              onChange={(e) => {
+                setFilterCategory(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">Todas</option>
+              {categories.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
         {loading ? (
           <p>Carregando…</p>
-        ) : tasks.length === 0 ? (
-          <p>Nenhuma tarefa ainda.</p>
+        ) : filteredTasks.length === 0 ? (
+          <p>Nenhuma tarefa encontrada.</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Título</th>
-                <th scope="col">Status</th>
-                <th scope="col">Categoria</th>
-                <th scope="col">Prazo</th>
-                <th scope="col">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tasks.map((task) => (
-                <tr key={task.id}>
-                  <td>
-                    <strong>{task.title}</strong>
-                    {task.description &&
-                      task.description.trim() !== task.title.trim() && (
-                        <div className="task-desc">{task.description}</div>
-                      )}
-                  </td>
-                  <td>
-                    <span className={`status status-${task.status_name}`}>
-                      {statusLabel(statuses, task.status, task.status_name)}
-                    </span>
-                  </td>
-                  <td>{task.category_name || '—'}</td>
-                  <td>
-                    {task.due_date
-                      ? new Date(task.due_date).toLocaleString('pt-BR', {
-                          dateStyle: 'short',
-                          timeStyle: 'short',
-                        })
-                      : '—'}
-                  </td>
-                  <td className="task-actions">
-                    <div className="task-actions-inner">
-                      <button
-                        type="button"
-                        className="btn-link"
-                        onClick={() => startEdit(task)}
-                      >
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-link"
-                        onClick={() => setSharingTask(task)}
-                      >
-                        Compartilhar
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-link danger"
-                        onClick={() => void handleDelete(task)}
-                      >
-                        Excluir
-                      </button>
-                    </div>
-                  </td>
+          <>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Título</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Categoria</th>
+                  <th scope="col">Prazo</th>
+                  <th scope="col">Ações</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {pageTasks.map((task) => (
+                  <tr key={task.id}>
+                    <td>
+                      <strong>{task.title}</strong>
+                      {task.description &&
+                        task.description.trim() !== task.title.trim() && (
+                          <div className="task-desc">{task.description}</div>
+                        )}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className={`status status-${task.status_name} status-toggle`}
+                        onClick={() => void handleToggle(task)}
+                        disabled={togglingId === task.id}
+                        title="Alternar pendente / concluída"
+                      >
+                        {statusLabel(statuses, task.status, task.status_name)}
+                      </button>
+                    </td>
+                    <td>{task.category_name || '—'}</td>
+                    <td>
+                      {task.due_date
+                        ? new Date(task.due_date).toLocaleString('pt-BR', {
+                            dateStyle: 'short',
+                            timeStyle: 'short',
+                          })
+                        : '—'}
+                    </td>
+                    <td className="task-actions">
+                      <div className="task-actions-inner">
+                        <button
+                          type="button"
+                          className="btn-link"
+                          onClick={() => startEdit(task)}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-link"
+                          onClick={() => setSharingTask(task)}
+                        >
+                          Compartilhar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-link danger"
+                          onClick={() => void handleDelete(task)}
+                        >
+                          Excluir
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <div className="form-actions pagination">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={currentPage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Anterior
+              </button>
+              <span>
+                Página {currentPage} de {totalPages} ({filteredTasks.length}{' '}
+                tarefas)
+              </span>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Próxima
+              </button>
+            </div>
+          </>
         )}
       </section>
     </main>
