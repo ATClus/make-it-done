@@ -2,6 +2,7 @@ from django.db import migrations
 
 
 STATUSES = (
+    ("in_progress", "Tarefa em andamento"),
     ("pending", "Tarefa pendente"),
     ("done", "Tarefa concluída"),
 )
