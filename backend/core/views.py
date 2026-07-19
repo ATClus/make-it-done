@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from core.inspire import InspireAPIError, fetch_inspire_quote
 from core.models import Category, Task, TaskShare, TaskStatus
 from core.permissions import IsTaskOwner
 from core.serializers import (
@@ -107,7 +108,6 @@ class TaskViewSet(viewsets.ModelViewSet):
         task = self.get_object()
         if not self._user_can_edit(task):
             raise PermissionDenied("Sem permissão para editar esta tarefa.")
-        # Shared editors cannot reassign ownership fields via category of owner
         serializer.save()
 
     def perform_destroy(self, instance):
@@ -149,3 +149,19 @@ class TaskShareViewSet(viewsets.ModelViewSet):
         if not TaskShare.objects.filter(task=task, is_active=True).exists():
             task.is_shared = False
             task.save(update_fields=["is_shared", "updated_at"])
+
+
+class InspireView(APIView):
+    """Proxy autenticado para API externa de citações (RF-07)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        try:
+            quote = fetch_inspire_quote()
+        except InspireAPIError as exc:
+            return Response(
+                {"detail": str(exc)},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        return Response(quote)

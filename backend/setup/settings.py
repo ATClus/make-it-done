@@ -163,3 +163,9 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# External quotes API 
+INSPIRE_API_URL = os.getenv(
+    'INSPIRE_API_URL',
+    'https://dummyjson.com/quotes/random',
+)

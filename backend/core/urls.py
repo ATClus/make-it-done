@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from core.views import (
     CategoryViewSet,
+    InspireView,
     LoginView,
     RefreshView,
     RegisterView,
@@ -20,6 +21,7 @@ urlpatterns = [
     path("auth/register/", RegisterView.as_view(), name="auth-register"),
     path("auth/login/", LoginView.as_view(), name="auth-login"),
     path("auth/refresh/", RefreshView.as_view(), name="auth-refresh"),
+    path("inspire/", InspireView.as_view(), name="inspire"),
     path(
         "tasks/<uuid:task_pk>/shares/",
         TaskShareViewSet.as_view({"get": "list", "post": "create"}),
