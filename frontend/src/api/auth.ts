@@ -1,4 +1,4 @@
-const API_BASE = '/api'
+import { apiFetch, parseError } from './client'
 
 export type AuthUser = {
   id: string
@@ -14,27 +14,18 @@ export type AuthResponse = {
   refresh: string
 }
 
-type ApiErrorBody = {
-  detail?: string
-  [key: string]: unknown
-}
+async function publicPost<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
 
-async function parseError(response: Response): Promise<string> {
-  try {
-    const data = (await response.json()) as ApiErrorBody
-    if (typeof data.detail === 'string') return data.detail
-
-    const firstField = Object.entries(data).find(
-      ([, value]) => Array.isArray(value) && value.length > 0,
-    )
-    if (firstField) {
-      const [field, messages] = firstField
-      return `${field}: ${(messages as string[]).join(' ')}`
-    }
-  } catch {
-    // ignore JSON parse errors
+  if (!response.ok) {
+    throw new Error(await parseError(response))
   }
-  return 'Não foi possível concluir a solicitação.'
+
+  return response.json() as Promise<T>
 }
 
 export async function registerUser(payload: {
@@ -43,34 +34,14 @@ export async function registerUser(payload: {
   email: string
   password: string
 }): Promise<AuthResponse> {
-  const response = await fetch(`${API_BASE}/auth/register/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-
-  if (!response.ok) {
-    throw new Error(await parseError(response))
-  }
-
-  return response.json()
+  return publicPost('/auth/register/', payload)
 }
 
 export async function loginUser(payload: {
   username: string
   password: string
 }): Promise<AuthResponse> {
-  const response = await fetch(`${API_BASE}/auth/login/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-
-  if (!response.ok) {
-    throw new Error(await parseError(response))
-  }
-
-  return response.json()
+  return publicPost('/auth/login/', payload)
 }
 
 export function saveSession(auth: AuthResponse) {
@@ -91,6 +62,23 @@ export function loadUser(): AuthUser | null {
   try {
     return JSON.parse(raw) as AuthUser
   } catch {
+    return null
+  }
+}
+
+export async function refreshAccessToken(): Promise<string | null> {
+  const refresh = localStorage.getItem('refresh')
+  if (!refresh) return null
+
+  try {
+    const data = await apiFetch<{ access: string }>('/auth/refresh/', {
+      method: 'POST',
+      body: JSON.stringify({ refresh }),
+    })
+    localStorage.setItem('access', data.access)
+    return data.access
+  } catch {
+    clearSession()
     return null
   }
 }

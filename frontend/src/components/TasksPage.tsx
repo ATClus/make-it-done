@@ -1,0 +1,333 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import type { AuthUser } from '../api/auth'
+import {
+  createTask,
+  deleteTask,
+  listTasks,
+  listTaskStatuses,
+  updateTask,
+  type Task,
+  type TaskStatus,
+} from '../api/tasks'
+
+type FormState = {
+  title: string
+  description: string
+  status: string
+  due_date: string
+}
+
+const emptyForm: FormState = {
+  title: '',
+  description: '',
+  status: '',
+  due_date: '',
+}
+
+function statusLabel(
+  statuses: TaskStatus[],
+  statusId: string,
+  fallback = '',
+): string {
+  const match = statuses.find((item) => item.id === statusId)
+  return match?.description || match?.name || fallback
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+/** Converte ISO (UTC) para o valor local do input datetime-local. */
+function toDatetimeLocalValue(iso: string): string {
+  const date = new Date(iso)
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+/** Converte o valor local do datetime-local para ISO (UTC). */
+function fromDatetimeLocalValue(local: string): string {
+  return new Date(local).toISOString()
+}
+
+export function TasksPage({
+  user,
+  onLogout,
+}: {
+  user: AuthUser
+  onLogout: () => void
+}) {
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [statuses, setStatuses] = useState<TaskStatus[]>([])
+  const [form, setForm] = useState<FormState>(emptyForm)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let active = true
+
+    async function load() {
+      setLoading(true)
+      setError('')
+      try {
+        const [statusList, taskList] = await Promise.all([
+          listTaskStatuses(),
+          listTasks(),
+        ])
+        if (!active) return
+
+        setStatuses(statusList)
+        setTasks(taskList)
+
+        const pending = statusList.find((item) => item.name === 'pending')
+        setForm((current) => ({
+          ...current,
+          status: current.status || pending?.id || statusList[0]?.id || '',
+        }))
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Erro ao carregar.')
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    void load()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  function resetForm(nextStatus?: string) {
+    const pending = statuses.find((item) => item.name === 'pending')
+    setEditingId(null)
+    setForm({
+      ...emptyForm,
+      status: nextStatus || pending?.id || statuses[0]?.id || '',
+    })
+  }
+
+  function startEdit(task: Task) {
+    setEditingId(task.id)
+    setForm({
+      title: task.title,
+      description: task.description || '',
+      status: task.status,
+      due_date: task.due_date ? toDatetimeLocalValue(task.due_date) : '',
+    })
+    setError('')
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+
+    const payload = {
+      title: form.title.trim(),
+      description: form.description.trim() || undefined,
+      status: form.status,
+      due_date: form.due_date ? fromDatetimeLocalValue(form.due_date) : null,
+    }
+
+    try {
+      if (editingId) {
+        const updated = await updateTask(editingId, payload)
+        setTasks((current) =>
+          current.map((task) => (task.id === updated.id ? updated : task)),
+        )
+      } else {
+        const created = await createTask(payload)
+        setTasks((current) => [created, ...current])
+      }
+      resetForm(form.status)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao salvar.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleDelete(task: Task) {
+    const confirmed = window.confirm(`Excluir a tarefa "${task.title}"?`)
+    if (!confirmed) return
+
+    setError('')
+    try {
+      await deleteTask(task.id)
+      setTasks((current) => current.filter((item) => item.id !== task.id))
+      if (editingId === task.id) {
+        resetForm()
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao excluir.')
+    }
+  }
+
+  return (
+    <main className="page page-wide">
+      <header className="topbar">
+        <div className="brand">
+          <h1>Make It Done</h1>
+          <p>
+            Olá, {user.fullname}. Suas tarefas.
+          </p>
+        </div>
+        <button type="button" className="btn-secondary" onClick={onLogout}>
+          Sair
+        </button>
+      </header>
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <section className="panel-form" aria-labelledby="task-form-title">
+        <h2 id="task-form-title">
+          {editingId ? 'Editar tarefa' : 'Nova tarefa'}
+        </h2>
+
+        <form onSubmit={handleSubmit}>
+          <label htmlFor="title">
+            Título
+            <input
+              id="title"
+              name="title"
+              type="text"
+              required
+              maxLength={255}
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+            />
+          </label>
+
+          <label htmlFor="description">
+            Descrição
+            <textarea
+              id="description"
+              name="description"
+              rows={3}
+              value={form.description}
+              onChange={(e) =>
+                setForm({ ...form, description: e.target.value })
+              }
+            />
+          </label>
+
+          <div className="form-row">
+            <label htmlFor="status">
+              Status
+              <select
+                id="status"
+                name="status"
+                required
+                value={form.status}
+                onChange={(e) => setForm({ ...form, status: e.target.value })}
+              >
+                {statuses.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.description || item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label htmlFor="due_date">
+              Prazo
+              <input
+                id="due_date"
+                name="due_date"
+                type="datetime-local"
+                value={form.due_date}
+                onChange={(e) => setForm({ ...form, due_date: e.target.value })}
+              />
+            </label>
+          </div>
+
+          <div className="form-actions">
+            <button type="submit" className="btn-primary" disabled={saving}>
+              {saving ? 'Salvando…' : editingId ? 'Salvar' : 'Adicionar'}
+            </button>
+            {editingId && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => resetForm()}
+              >
+                Cancelar
+              </button>
+            )}
+          </div>
+        </form>
+      </section>
+
+      <section className="task-list" aria-labelledby="task-list-title">
+        <h2 id="task-list-title">Lista</h2>
+
+        {loading ? (
+          <p>Carregando…</p>
+        ) : tasks.length === 0 ? (
+          <p>Nenhuma tarefa ainda.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Título</th>
+                <th scope="col">Status</th>
+                <th scope="col">Prazo</th>
+                <th scope="col">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tasks.map((task) => (
+                <tr key={task.id}>
+                  <td>
+                    <strong>{task.title}</strong>
+                    {task.description &&
+                      task.description.trim() !== task.title.trim() && (
+                        <div className="task-desc">{task.description}</div>
+                      )}
+                  </td>
+                  <td>
+                    <span className={`status status-${task.status_name}`}>
+                      {statusLabel(statuses, task.status, task.status_name)}
+                    </span>
+                  </td>
+                  <td>
+                    {task.due_date
+                      ? new Date(task.due_date).toLocaleString('pt-BR', {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        })
+                      : '—'}
+                  </td>
+                  <td className="task-actions">
+                    <div className="task-actions-inner">
+                      <button
+                        type="button"
+                        className="btn-link"
+                        onClick={() => startEdit(task)}
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-link danger"
+                        onClick={() => void handleDelete(task)}
+                      >
+                        Excluir
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </main>
+  )
+}
