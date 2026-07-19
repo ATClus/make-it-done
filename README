@@ -1,0 +1,76 @@
+# Make It Done
+
+App de gerenciamento de tarefas com React (frontend), Django/DRF + JWT (backend) e PostgreSQL.
+
+## Pré-requisitos
+
+- [Docker](https://docs.docker.com/get-docker/)
+- [Docker Compose](https://docs.docker.com/compose/)
+
+## Subir o projeto
+
+Na raiz do repositório:
+
+```bash
+cp .env_example .env
+docker compose up --build
+```
+
+Aguarde os serviços ficarem healthy. Depois acesse:
+
+| Serviço | URL |
+|---------|-----|
+| Frontend | http://localhost:5173 |
+| API | http://localhost:8000 |
+
+O primeiro acesso: use **Criar conta** na tela de login.
+
+## Parar
+
+```bash
+docker compose down
+```
+
+Para apagar também o banco:
+
+```bash
+docker compose down -v
+```
+
+## Testes do backend
+
+Com os containers no ar:
+
+```bash
+docker compose exec api python -m pytest
+```
+
+## Estrutura
+
+```
+.
+├── backend/          # Django + DRF
+├── frontend/         # React + Vite
+├── doc/              # Plano e entidades
+├── docker-compose.yml
+└── .env_example
+```
+
+## Variáveis de ambiente
+
+Copie `.env_example` para `.env`. Principais valores:
+
+- `SECRET_KEY` — chave do Django
+- `POSTGRES_*` — conexão com o banco
+- `API_PORT` / `WEB_PORT` — portas no host (padrão 8000 / 5173)
+- `INSPIRE_API_URL` — API externa de citações
+
+## API (resumo)
+
+- `POST /api/auth/register/` `login/` `refresh/`
+- `CRUD /api/categories/`
+- `CRUD /api/tasks/`
+- `CRUD /api/tasks/{id}/shares/`
+- `GET /api/inspire/`
+
+Auth: JWT (`Authorization: Bearer <token>`).
