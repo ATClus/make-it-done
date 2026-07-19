@@ -9,7 +9,7 @@ Web app de gerenciamento de tarefas: React + Tailwind (frontend), Django/DRF + J
 - [x] **RF-01 Auth** — registro/login com JWT (access + refresh)
 - [x] **RF-02 Tarefas** — CRUD persistente (título, descrição, status, categoria)
 - [x] **RF-03 Categorias** — CRUD por usuário; vincular a tarefas (SET NULL ao excluir)
-- [ ] **RF-04 Compartilhamento** — share por e-mail com permissão `view` ou `edit`
+- [x] **RF-04 Compartilhamento** — share por e-mail com permissão `view` ou `edit`
 - [ ] **RF-05 Status** — toggle `pending` ↔ `done` com feedback visual imediato
 - [ ] **RF-06 Filtros** — categoria, status, busca + paginação na API
 - [ ] **RF-07 API externa** — proxy no backend (ex.: citações); UI + testes com mock
