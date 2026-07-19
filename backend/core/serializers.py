@@ -3,7 +3,7 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from core.models import Category, Task, TaskStatus
+from core.models import Category, Task, TaskShare, TaskStatus
 
 User = get_user_model()
 
@@ -118,3 +118,71 @@ class TaskSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data["user"] = self.context["request"].user
         return super().create(validated_data)
+
+
+class TaskShareSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField(write_only=True)
+    user_email = serializers.EmailField(source="user.email", read_only=True)
+    user_username = serializers.CharField(source="user.username", read_only=True)
+
+    class Meta:
+        model = TaskShare
+        fields = (
+            "id",
+            "email",
+            "user_email",
+            "user_username",
+            "permission",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "user_email",
+            "user_username",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate(self, attrs):
+        request = self.context["request"]
+        task = self.context["task"]
+        email = attrs.pop("email")
+
+        if email.lower() == request.user.email.lower():
+            raise serializers.ValidationError(
+                {"email": "Não é possível compartilhar a tarefa consigo mesmo."}
+            )
+
+        try:
+            shared_user = User.objects.get(email__iexact=email)
+        except User.DoesNotExist as exc:
+            raise serializers.ValidationError(
+                {"email": "Usuário com este e-mail não encontrado."}
+            ) from exc
+
+        if self.instance is None and TaskShare.objects.filter(
+            task=task,
+            user=shared_user,
+            is_active=True,
+        ).exists():
+            raise serializers.ValidationError(
+                {"email": "Esta tarefa já está compartilhada com este usuário."}
+            )
+
+        attrs["user"] = shared_user
+        attrs["task"] = task
+        return attrs
+
+    def create(self, validated_data):
+        share = super().create(validated_data)
+        task = share.task
+        if not task.is_shared:
+            task.is_shared = True
+            task.save(update_fields=["is_shared", "updated_at"])
+        return share
+
+    def update(self, instance, validated_data):
+        validated_data.pop("user", None)
+        validated_data.pop("task", None)
+        return super().update(instance, validated_data)

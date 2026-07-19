@@ -6,6 +6,7 @@ from core.views import (
     LoginView,
     RefreshView,
     RegisterView,
+    TaskShareViewSet,
     TaskStatusViewSet,
     TaskViewSet,
 )
@@ -19,5 +20,22 @@ urlpatterns = [
     path("auth/register/", RegisterView.as_view(), name="auth-register"),
     path("auth/login/", LoginView.as_view(), name="auth-login"),
     path("auth/refresh/", RefreshView.as_view(), name="auth-refresh"),
+    path(
+        "tasks/<uuid:task_pk>/shares/",
+        TaskShareViewSet.as_view({"get": "list", "post": "create"}),
+        name="task-shares-list",
+    ),
+    path(
+        "tasks/<uuid:task_pk>/shares/<uuid:pk>/",
+        TaskShareViewSet.as_view(
+            {
+                "get": "retrieve",
+                "put": "update",
+                "patch": "partial_update",
+                "delete": "destroy",
+            }
+        ),
+        name="task-shares-detail",
+    ),
     path("", include(router.urls)),
 ]

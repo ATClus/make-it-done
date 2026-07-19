@@ -1,17 +1,21 @@
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from core.models import Category, Task, TaskStatus
+from core.models import Category, Task, TaskShare, TaskStatus
 from core.permissions import IsTaskOwner
 from core.serializers import (
     CategorySerializer,
     LoginSerializer,
     RegisterSerializer,
     TaskSerializer,
+    TaskShareSerializer,
     TaskStatusSerializer,
     UserSerializer,
 )
@@ -54,6 +58,7 @@ class TaskStatusViewSet(viewsets.ReadOnlyModelViewSet):
 
 class CategoryViewSet(viewsets.ModelViewSet):
     """Categorias de categorias"""
+
     serializer_class = CategorySerializer
     permission_classes = [IsAuthenticated, IsTaskOwner]
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
@@ -72,16 +77,75 @@ class CategoryViewSet(viewsets.ModelViewSet):
 
 class TaskViewSet(viewsets.ModelViewSet):
     serializer_class = TaskSerializer
-    permission_classes = [IsAuthenticated, IsTaskOwner]
+    permission_classes = [IsAuthenticated]
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
+        user = self.request.user
         return (
-            Task.objects.filter(user=self.request.user, is_active=True)
+            Task.objects.filter(is_active=True)
+            .filter(
+                Q(user=user)
+                | Q(taskshare__user=user, taskshare__is_active=True)
+            )
             .select_related("status", "category")
+            .distinct()
             .order_by("-created_at")
         )
+
+    def _user_can_edit(self, task):
+        if task.user_id == self.request.user.id:
+            return True
+        return TaskShare.objects.filter(
+            task=task,
+            user=self.request.user,
+            is_active=True,
+            permission=TaskShare.Permission.EDIT,
+        ).exists()
+
+    def perform_update(self, serializer):
+        task = self.get_object()
+        if not self._user_can_edit(task):
+            raise PermissionDenied("Sem permissão para editar esta tarefa.")
+        # Shared editors cannot reassign ownership fields via category of owner
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.user_id != self.request.user.id:
+            raise PermissionDenied("Apenas o dono pode excluir a tarefa.")
+        instance.is_active = False
+        instance.save(update_fields=["is_active", "updated_at"])
+
+
+class TaskShareViewSet(viewsets.ModelViewSet):
+    serializer_class = TaskShareSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
+
+    def get_task(self):
+        return get_object_or_404(
+            Task,
+            pk=self.kwargs["task_pk"],
+            user=self.request.user,
+            is_active=True,
+        )
+
+    def get_queryset(self):
+        return (
+            TaskShare.objects.filter(task=self.get_task(), is_active=True)
+            .select_related("user")
+            .order_by("-created_at")
+        )
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["task"] = self.get_task()
+        return context
 
     def perform_destroy(self, instance):
         instance.is_active = False
         instance.save(update_fields=["is_active", "updated_at"])
+        task = instance.task
+        if not TaskShare.objects.filter(task=task, is_active=True).exists():
+            task.is_shared = False
+            task.save(update_fields=["is_shared", "updated_at"])
